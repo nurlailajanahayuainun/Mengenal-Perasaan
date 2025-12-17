@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Mengenal Perasaan Interaktif</title>
+    <!-- Memuat Tailwind CSS dan Font Ceria -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fredoka is a friendly, rounded font perfect for kids -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDK Imports (Mandatory for the environment setup) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Initialization and Authentication Setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // Log level is set to Debug as per instructions
+        setLogLevel('Debug');
+        
+        let app, db, auth;
+        
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            // Set session persistence and attempt sign-in
+            setPersistence(auth, browserSessionPersistence).then(async () => {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                // Auth is ready, now the main app script can safely use any auth/firestore logic
+                console.log("Firebase Auth Ready. User ID:", auth.currentUser?.uid);
+                window.authReady = true; // Global flag for main script
+            });
+
+        } catch (error) {
+            console.error("Firebase initialization failed:", error);
+        }
+    </script>
+    
+    <style>
+        /* Menggunakan font Fredoka yang ceria dan ramah anak */
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f8fafc; /* Biru langit muda */
+            overflow-x: hidden;
+        }
+        
+        .page {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            transition: opacity 0.5s ease-in-out, transform 0.5s;
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .page.active {
+            display: flex;
+            opacity: 1;
+            transform: scale(1);
+            z-index: 10;
+        }
+
+        /* Animasi lucu pada judul */
+        .bouncing-title {
+            display: inline-block;
+            animation: bounce-scale 1.5s infinite alternate;
+            text-shadow: 3px 3px 6px rgba(255, 105, 180, 0.4);
+        }
+        @keyframes bounce-scale {
+            0% { transform: translateY(0px) scale(1); }
+            100% { transform: translateY(-5px) scale(1.03); }
+        }
+
+        /* Efek hover pada kartu perasaan */
+        .feeling-card {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            border: 4px solid transparent;
+        }
+        .feeling-card:hover {
+            transform: scale(1.05) rotate(-2deg);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            border-color: #f97316; /* Border oranye cerah saat di-hover */
+        }
+
+        /* Gaya Tombol Kembali (Berlaku untuk Dashboard dan Halaman Detail) */
+        #back-button, #back-to-home-button {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+            z-index: 50;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Loading indicator styling */
+        .dot-pulse {
+            position: relative;
+            left: -9999px;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #f97316;
+            color: #f97316;
+            box-shadow: 9999px 0 0 -5px;
+            animation: dot-pulse 1.5s infinite linear;
+            animation-delay: 0.25s;
+        }
+        .dot-pulse::before, .dot-pulse::after {
+            content: '';
+            display: inline-block;
+            position: absolute;
+            top: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #f97316;
+            color: #f97316;
+        }
+        .dot-pulse::before {
+            box-shadow: 9984px 0 0 -5px;
+            animation: dot-pulse-before 1.5s infinite linear;
+            animation-delay: 0s;
+        }
+        .dot-pulse::after {
+            box-shadow: 10014px 0 0 -5px;
+            animation: dot-pulse-after 1.5s infinite linear;
+            animation-delay: 0.5s;
+        }
+        @keyframes dot-pulse-before {
+            0% { box-shadow: 9984px 0 0 -5px; }
+            30% { box-shadow: 9984px 0 0 2px; }
+            60%, 100% { box-shadow: 9984px 0 0 -5px; }
+        }
+        @keyframes dot-pulse {
+            0% { box-shadow: 9999px 0 0 -5px; }
+            30% { box-shadow: 9999px 0 0 2px; }
+            60%, 100% { box-shadow: 9999px 0 0 -5px; }
+        }
+        @keyframes dot-pulse-after {
+            0% { box-shadow: 10014px 0 0 -5px; }
+            30% { box-shadow: 10014px 0 0 2px; }
+            60%, 100% { box-shadow: 10014px 0 0 -5px; }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- 1. Halaman Utama / Cover (Page 1) -->
+    <!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Mengenal Perasaan Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Initialization and Authentication Setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Log level is set to Debug as per instructions
+        setLogLevel('Debug');
+
+        let app, db, auth;
+
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Set session persistence and attempt sign-in
+            setPersistence(auth, browserSessionPersistence).then(async () => {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                // Auth is ready, now the main app script can safely use any auth/firestore logic
+                console.log("Firebase Auth Ready. User ID:", auth.currentUser?.uid);
+                window.authReady = true; // Global flag for main script
+            });
+
+        } catch (error) {
+            console.error("Firebase initialization failed:", error);
+        }
+    </script>
+
+    <style>
+        /* Menggunakan font Fredoka yang ceria dan ramah anak */
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f8fafc;
+            /* Biru langit muda */
+            overflow-x: hidden;
+        }
+
+        .page {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            transition: opacity 0.5s ease-in-out, transform 0.5s;
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        .page.active {
+            display: flex;
+            opacity: 1;
+            transform: scale(1);
+            z-index: 10;
+        }
+
+        /* Animasi lucu pada judul */
+        .bouncing-title {
+            display: inline-block;
+            animation: bounce-scale 1.5s infinite alternate;
+            text-shadow: 3px 3px 6px rgba(255, 105, 180, 0.4);
+        }
+
+        @keyframes bounce-scale {
+            0% { transform: translateY(0px) scale(1); }
+            100% { transform: translateY(-5px) scale(1.03); }
+        }
+
+        /* Efek hover pada kartu perasaan */
+        .feeling-card {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            border: 4px solid transparent;
+        }
+
+        .feeling-card:hover {
+            transform: scale(1.05) rotate(-2deg);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            border-color: #f97316;
+            /* Border oranye cerah saat di-hover */
+        }
+
+        /* Gaya Tombol Kembali (Berlaku untuk Dashboard dan Halaman Detail) */
+        #back-button,
+        #back-to-home-button {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+            z-index: 50;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Loading indicator styling */
+        .dot-pulse {
+            position: relative;
+            left: -9999px;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #f97316;
+            color: #f97316;
+            box-shadow: 9999px 0 0 -5px;
+            animation: dot-pulse 1.5s infinite linear;
+            animation-delay: 0.25s;
+        }
+
+        .dot-pulse::before,
+        .dot-pulse::after {
+            content: '';
+            display: inline-block;
+            position: absolute;
+            top: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #f97316;
+            color: #f97316;
+        }
+
+        .dot-pulse::before {
+            box-shadow: 9984px 0 0 -5px;
+            animation: dot-pulse-before 1.5s infinite linear;
+            animation-delay: 0s;
+        }
+
+        .dot-pulse::after {
+            box-shadow: 10014px 0 0 -5px;
+            animation: dot-pulse-after 1.5s infinite linear;
+            animation-delay: 0.5s;
+        }
+
+        @keyframes dot-pulse-before {
+            0% { box-shadow: 9984px 0 0 -5px; }
+            30% { box-shadow: 9984px 0 0 2px; }
+            60%, 100% { box-shadow: 9984px 0 0 -5px; }
+        }
+
+        @keyframes dot-pulse {
+            0% { box-shadow: 9999px 0 0 -5px; }
+            30% { box-shadow: 9999px 0 0 2px; }
+            60%, 100% { box-shadow: 9999px 0 0 -5px; }
+        }
+
+        @keyframes dot-pulse-after {
+            0% { box-shadow: 10014px 0 0 -5px; }
+            30% { box-shadow: 10014px 0 0 2px; }
+            60%, 100% { box-shadow: 10014px 0 0 -5px; }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+
+    <div id="home-page" class="page active bg-gradient-to-br from-pink-300 to-yellow-200 relative overflow-hidden p-4">
+        
+        <div class="absolute top-4 right-4 z-20 bg-white/50 p-2 rounded-xl backdrop-blur-sm shadow-sm">
+            <img src="UPI.png" alt="Logo UPI" class="w-14 md:w-16 h-auto">
+        </div>
+
+        <div class="p-6 md:p-12 bg-white rounded-[40px] shadow-2xl max-w-6xl w-full border-8 border-pink-400 flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden">
+            
+            <div class="absolute -top-20 -left-20 w-40 h-40 bg-yellow-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
+            <div class="absolute -bottom-20 -right-20 w-40 h-40 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
+
+            <div class="flex-1 text-center md:text-left z-10">
+                <h1 class="bouncing-title text-5xl md:text-7xl lg:text-8xl font-extrabold text-pink-600 mb-6 leading-tight">
+                    MENGENAL PERASAAN
+                </h1>
+                <p class="text-xl md:text-3xl text-gray-700 mb-10 font-medium leading-relaxed">
+                    Ayo kita mulai petualangan seru untuk memahami hati kita!
+                </p>
+
+                <div class="text-7xl md:text-7xl lg:text-7xl space-x-6 md:space-x-8 animate-pulse">
+                    <span style="color:#ffcc00;" class="hover:scale-110 transition-transform inline-block">😄</span>
+                    <span class="feeling-icon hover:scale-110 transition-transform inline-block" style="color:#ff69b4;">😥</span>
+                    <span style="color:#7b68ee;" class="hover:scale-110 transition-transform inline-block">😡</span>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center md:items-end justify-center space-y-8 z-10 w-full md:w-auto">
+                <div class="p-6 bg-pink-50 rounded-3xl border-l-8 border-pink-500 shadow-lg w-full max-w-md text-left transform rotate-1 hover:rotate-0 transition duration-300">
+                    <h3 class="text-lg font-bold text-pink-800 mb-2 uppercase tracking-wider">Desain Sistem Pembelajaran Digital</h3>
+                    <h2 class="text-3xl font-extrabold text-pink-700 mb-4">Kelompok 7</h2>
+                    <ul class="text-lg text-gray-800 space-y-2 font-semibold bg-white/60 p-4 rounded-xl">
+                        <li class="flex items-center"><span class="mr-2">🌸</span> Ainun Nurlatifah D</li>
+                        <li class="flex items-center"><span class="mr-2">🌼</span> Ayu Rahmawati</li>
+                        <li class="flex items-center"><span class="mr-2">🌺</span> Janah Nur Hasanah</li>
+                        <li class="flex items-center"><span class="mr-2">🌻</span> Nurlaila Katrina</li>
+                    </ul>
+                </div>
+                
+                <button id="start-button" class="group relative w-full max-w-md px-8 py-5 bg-lime-400 text-gray-900 font-extrabold text-3xl rounded-full shadow-[0_8px_0_rgb(77,124,15)] hover:shadow-[0_4px_0_rgb(77,124,15)] hover:translate-y-1 transition-all duration-200 border-4 border-lime-700 overflow-hidden">
+                    <span class="absolute inset-0 w-full h-full transition duration-200 ease-out transform translate-x-1 translate-y-1 bg-lime-600 group-hover:-translate-x-0 group-hover:-translate-y-0 opacity-30"></span>
+                    <span class="relative flex items-center justify-center">
+                        <span class="mr-3 text-4xl animate-bounce">🚀</span> MULAI PETUALANGAN!
+                    </span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="main-dashboard" class="page bg-white min-h-screen pt-12 md:pt-8 relative overflow-y-auto">
+
+        <button id="back-to-home-button" onclick="goBackToHome()"
+            class="absolute top-4 left-4 flex items-center space-x-2 px-4 py-2 bg-white text-gray-600 font-bold rounded-full shadow-lg hover:bg-gray-100 transition duration-200 text-lg border-2 border-gray-300 z-50">
+            <span class="text-2xl">🏠</span>
+            <span>BACK</span>
+        </button>
+
+        <div class="p-4 md:p-8 bg-white rounded-3xl max-w-5xl w-full shadow-2xl border-t-8 border-pink-500">
+
+            <h2 class="text-4xl font-extrabold text-pink-600 mb-8 text-center border-b-4 pb-3 border-yellow-300">
+                MENGENAL PERASAAN
+            </h2>
+
+            <nav class="flex justify-center space-x-2 sm:space-x-4 mb-8">
+                <button class="main-tab-button active bg-pink-500 hover:bg-pink-600 text-white font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="bahan-ajar">
+                    📚 Bahan Ajar
+                </button>
+                <button class="main-tab-button bg-gray-200 hover:bg-orange-300 text-gray-700 font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="kegiatan">
+                    🧩 Kegiatan Seru
+                </button>
+                <button class="main-tab-button bg-gray-200 hover:bg-orange-300 text-gray-700 font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="about">
+                    💡 Padlet
+                </button>
+            </nav>
+
+            <div id="bahan-ajar" class="main-tab-content w-full active">
+                <nav class="flex justify-center space-x-2 mb-6 border-b-2 pb-3 border-gray-100">
+                    <button class="sub-tab-button active bg-purple-500 hover:bg-purple-600 text-white font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="mengenal-perasaan">
+                        😊 Mengenal Perasaan
+                    </button>
+                    <button class="sub-tab-button bg-gray-100 hover:bg-purple-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="mengelola-emosi">
+                        🧘 Mengelola Perasaan
+                    </button>
+                    <button class="sub-tab-button bg-gray-100 hover:bg-purple-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="diskusi">
+                        💬 Pojok Cerita ✨
+                    </button>
+                </nav>
+
+                <div id="mengenal-perasaan" class="sub-tab-content">
+                    <h3 class="text-3xl font-extrabold text-purple-700 mb-6 text-center">
+                        Sentuh Kartu untuk Belajar Lebih Dalam!
+                    </h3>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                        <div onclick="showFeelingDetail('Senang', '😄 Senang', 'Saat hatimu rasanya melonjak gembira! Kamu merasa ringan, bersemangat, dan ingin tersenyum lebar. Senang muncul ketika kamu mendapat hadiah, dipeluk, atau bermain dengan teman.', '#a7f3d0')"
+                            class="feeling-card p-6 rounded-3xl bg-green-100 shadow-lg text-center border-green-400">
+                            <span class="text-6xl mb-2 block">😄</span>
+                            <h4 class="text-2xl font-bold text-green-700">Senang</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Sedih', '😥 Sedih', 'Ini adalah perasaan ketika kamu kehilangan sesuatu yang kamu sayangi, merindukan seseorang, atau merasa kecewa. Biasanya matamu terasa panas dan ingin menangis.', '#bfdbfe')"
+                            class="feeling-card p-6 rounded-3xl bg-blue-100 shadow-lg text-center border-blue-400">
+                            <span class="text-6xl mb-2 block">😥</span>
+                            <h4 class="text-2xl font-bold text-blue-700">Sedih</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Marah', '😡 Marah', 'Saat kamu merasa tidak adil, kesal, atau frustrasi. Wajahmu mungkin memerah, tanganmu mengepal, dan ingin berteriak. Ingat, marah itu boleh, tapi kita harus menyalurkannya dengan aman!', '#fee2e2')"
+                            class="feeling-card p-6 rounded-3xl bg-red-100 shadow-lg text-center border-red-400">
+                            <span class="text-6xl mb-2 block">😡</span>
+                            <h4 class="text-2xl font-bold text-red-700">Marah</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Takut', '😨 Takut', 'Perasaan seperti perutmu geli atau jantungmu berdebar kencang. Takut muncul ketika kamu merasa ada bahaya, seperti saat gelap atau mendengar suara keras. Tubuh kita memberitahu kita untuk berhati-hati.', '#e5e7eb')"
+                            class="feeling-card p-6 rounded-3xl bg-gray-200 shadow-lg text-center border-gray-500">
+                            <span class="text-6xl mb-2 block">😨</span>
+                            <h4 class="text-2xl font-bold text-gray-800">Takut</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Terkejut', '😮 Terkejut', 'Perasaan kaget yang datang tiba-tiba, bisa karena hal yang menyenangkan (seperti pesta kejutan!) atau hal yang membuat sedikit takut (suara keras). Matamu bisa membulat lebar!', '#fef3c7')"
+                            class="feeling-card p-6 rounded-3xl bg-yellow-100 shadow-lg text-center border-yellow-400">
+                            <span class="text-6xl mb-2 block">😮</span>
+                            <h4 class="text-2xl font-bold text-yellow-700">Terkejut</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Jijik', '🤢 Jijik', 'Saat kamu melihat atau mencium sesuatu yang tidak kamu suka, seperti makanan basi atau sampah. Reaksinya bisa membuatmu ingin menjauh dan menutup hidung!', '#d9f99d')"
+                            class="feeling-card p-6 rounded-3xl bg-lime-100 shadow-lg text-center border-lime-400">
+                            <span class="text-6xl mb-2 block">🤢</span>
+                            <h4 class="text-2xl font-bold text-lime-700">Jijik</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Tenang', '😌 Tenang', 'Perasaan damai dan santai, seperti saat kamu baru bangun tidur atau sedang mendengarkan musik lembut. Detak jantungmu lambat dan pikiranmu terasa jernih.', '#cffafe')"
+                            class="feeling-card p-6 rounded-3xl bg-cyan-100 shadow-lg text-center border-cyan-400">
+                            <span class="text-6xl mb-2 block">😌</span>
+                            <h4 class="text-2xl font-bold text-cyan-700">Tenang</h4>
+                        </div>
+
+                        <div onclick="showFeelingDetail('Cemas', '😟 Cemas', 'Perasaan khawatir tentang apa yang akan terjadi di masa depan. Perutmu mungkin terasa tidak enak atau kamu banyak bertanya. Ingat, tidak apa-apa cemas, kita bisa mengatasinya!', '#ffedd5')"
+                            class="feeling-card p-6 rounded-3xl bg-orange-100 shadow-lg text-center border-orange-400">
+                            <span class="text-6xl mb-2 block">😟</span>
+                            <h4 class="text-2xl font-bold text-orange-700">Cemas</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="mengelola-emosi" class="sub-tab-content hidden p-6 bg-purple-50 rounded-2xl shadow-inner">
+                    <h3 class="text-3xl font-bold text-purple-700 mb-6 text-center">
+                        Cara Mengelola Perasaan
+                    </h3>
+                    <ul class="space-y-4 text-left mx-auto max-w-xl text-gray-700">
+                        <li class="p-4 bg-yellow-100 rounded-xl shadow-md border-l-4 border-yellow-600 flex items-center">
+                            <span class="text-4xl mr-3">🛑</span>
+                            <div>
+                                <span class="font-bold text-yellow-700 text-xl">1. Stop dan Napas Balon:</span> Saat marah, bayangkan perutmu seperti balon. Tarik napas dalam dan hembuskan perlahan 5 kali.
+                            </div>
+                        </li>
+                        <li class="p-4 bg-blue-100 rounded-xl shadow-md border-l-4 border-blue-600 flex items-center">
+                            <span class="text-4xl mr-3">🗣️</span>
+                            <div>
+                                <span class="font-bold text-blue-700 text-xl">2. Bicara dari Hati:</span> Cari Guru atau orang dewasa. Ceritakan perasaanmu, jangan disimpan sendiri!
+                            </div>
+                        </li>
+                        <li class="p-4 bg-green-100 rounded-xl shadow-md border-l-4 border-green-600 flex items-center">
+                            <span class="text-4xl mr-3">🤸</span>
+                            <div>
+                                <span class="font-bold text-green-700 text-xl">3. Gerakan Energi:</span> Jika sangat kesal, coba lari di tempat, melompat, atau menggambar cepat untuk mengeluarkan energi.
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <div id="diskusi" class="sub-tab-content hidden p-6 bg-pink-50 rounded-2xl shadow-inner">
+                    <h3 class="text-3xl font-bold text-purple-700 mb-4 text-center">💬 Pojok Cerita & Teman Emosi ✨</h3>
+                    <p class="text-xl text-gray-600 mb-6 text-center">Tulis bagaimana perasaanmu hari ini, Teman Emosi akan membalas!</p>
+
+                    <div class="max-w-xl mx-auto">
+
+                        <div id="chat-box" class="h-64 overflow-y-auto p-4 bg-white border-4 border-pink-300 rounded-xl mb-4 space-y-3">
+                            <div class="text-center text-gray-500 font-semibold mt-2">
+                                <span class="text-4xl block mb-1">🤖</span> Teman Emosi siap mendengarkan ceritamu!
+                            </div>
+                        </div>
+
+                        <div class="flex space-x-2">
+                            <input type="text" id="user-input" class="flex-grow p-3 border-4 border-pink-300 rounded-xl text-lg placeholder-pink-400 focus:border-pink-500" placeholder="Aku merasa... karena...">
+                            <button id="send-button" class="px-6 py-3 bg-pink-500 text-white font-bold text-xl rounded-xl hover:bg-pink-600 transition duration-200 shadow-lg">
+                                Kirim!
+                            </button>
+                        </div>
+                        <div id="chat-loading" class="mt-2 text-center hidden">
+                            <div class="dot-pulse mx-auto"></div>
+                            <span class="text-sm text-gray-500 block mt-1">Teman Emosi sedang berpikir...</span>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div id="kegiatan" class="main-tab-content w-full hidden p-6 bg-blue-50 rounded-2xl shadow-xl">
+                <nav class="flex justify-center space-x-2 mb-6 border-b-2 pb-3 border-gray-100">
+                    <button class="kegiatan-sub-tab-button active bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-xl transition duration-200" data-kegiatan-sub-tab="game">
+                        🎮 Ed-Puzzle
+                    </button>
+                    <button class="kegiatan-sub-tab-button bg-gray-100 hover:bg-blue-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-kegiatan-sub-tab="proyek">
+                        📝 Tugas Proyek Kreatif
+                    </button>
+                </nav>
+
+                <div id="game" class="kegiatan-sub-tab-content">
+                    <h3 class="text-3xl font-extrabold text-blue-600 mb-6 text-center">🎮 Ed-Puzzle</h3>
+                    <div class="p-8 bg-white rounded-xl shadow-inner border-4 border-blue-400 max-w-lg mx-auto text-center">
+                        <div class="text-8xl mb-4">🏆</div>
+                        <p class="text-xl text-gray-700">Mari Menyimak Cerita Narasi. Klik tombol di bawah untuk memulai!</p>
+                       
+        <!-- Button START -->
+        <a 
+            href="https://edpuzzle.com/media/66a9852c65dbd651327a50f5"
+            target="_blank"
+            class="inline-block mt-6 px-8 py-4 bg-blue-500 text-white font-extrabold text-2xl 
+                   rounded-full hover:bg-blue-600 transform hover:scale-105 
+                   transition duration-300 shadow-lg">
+            START!
+        </a>
+
+                    </div>
+                </div>
+
+                <div id="proyek" class="kegiatan-sub-tab-content hidden p-6 bg-white rounded-2xl shadow-lg border-4 border-orange-300 max-w-3xl mx-auto">
+                    <h3 class="text-3xl font-extrabold text-orange-600 mb-6 text-center">
+                        📝 Tugas Proyek: Jurnal & Poster Emosi
+                    </h3>
+
+                    <div class="space-y-6">
+                        <div class="p-5 bg-yellow-50 rounded-xl border-l-8 border-yellow-500 shadow-md">
+                            <h4 class="text-2xl font-bold text-yellow-700 mb-3 flex items-center">
+                                <span class="text-4xl mr-3">📒</span> Proyek 1: Jurnal Emosi Harian
+                            </h4>
+                            <p class="text-lg text-gray-700 mb-3">
+                                Setiap hari selama 5 hari, buatlah catatan sederhana tentang perasaanmu.
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-gray-600 space-y-1">
+                                <li>Apa yang Kamu Rasakan? (Contoh: 😄 Senang)</li>
+                                <li>Kenapa? (Contoh: Karena Ayah membelikan buku baru.)</li>
+                                <li>Apa yang Kamu Lakukan? (Contoh: Aku tersenyum dan mengucapkan terima kasih.)</li>
+                            </ul>
+                            <p class="mt-3 text-sm text-yellow-600 font-medium">
+                                Gunakan buku catatanmu dan gambar emoji yang sedang kamu rasakan
+                            </p>
+                        </div>
+
+                        <div class="p-5 bg-red-50 rounded-xl border-l-8 border-red-500 shadow-md">
+                            <h4 class="text-2xl font-bold text-red-700 mb-3 flex items-center">
+                                <span class="text-4xl mr-3">🖼️</span> Proyek 2: Poster "Aku dan Perasaanku"
+                            </h4>
+                            <p class="text-lg text-gray-700 mb-3">
+                                Buatlah poster besar di kertas gambar. Bagi kertas menjadi 4 bagian.
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-gray-600 space-y-1">
+                                <li>Gambarlah 4 Wajah Emosi Utama.</li>
+                                <li>Tuliskan Cara Mengatasinya. Tuliskan 1 cara sederhana untuk mengelola setiap emosi. (Contoh: Untuk Marah, Tulis: "Aku akan menarik napas dalam-dalam 5 kali.")</li>
+                            </ul>
+                            <p class="mt-3 text-sm text-red-600 font-medium">
+                                Gunakan pensil warna dan crayon warna-warni agar postermu ceria!
+                            </p>
+                        </div>
+
+                        <div class="text-center pt-4">
+                            <p class="text-xl font-bold text-orange-700">Selamat Mengerjakan, Anak Hebat! ✨</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="about" class="main-tab-content w-full hidden p-6 bg-green-100 rounded-2xl shadow-xl">
+                <h3 class="text-4xl font-extrabold text-green-600 mb-6 text-center">💡 Padlet </h3>
+                <div class="p-8 bg-white rounded-xl shadow-inner border-4 border-green-400 max-w-lg mx-auto text-center">
+                       <!-- Frame QR Code -->
+        <div class="w-48 h-48 mx-auto mb-6 rounded-xl border-4 border-dashed border-green-500 
+                    flex items-center justify-center bg-green-50 shadow-md">
+            <img 
+                src="qr_code.png" 
+                alt="QR Code Padlet"
+                class="w-full h-full object-contain rounded-lg"
+            >
+        </div>
+        <!-- Link Padlet -->
+        <p class="text-lg text-gray-700 break-all">
+            <a 
+                href="https://padlet.com/nurlailakatrina095/silahkan-upload-tugas-berdiskusi-disini-asm3lfgv10jqg1vk"
+                target="_blank"
+                class="text-green-600 font-semibold hover:underline"
+            >
+                https://padlet.com/nurlailakatrina095/silahkan-upload-tugas-berdiskusi-disini-asm3lfgv10jqg1vk
+            </a>
+        </p>
+
+    </div>
+</div>
+
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="feeling-detail-page" class="page bg-gradient-to-tr from-fuchsia-200 to-rose-200 min-h-screen">
+        <button id="back-button" onclick="goBackToBahanAjar()" class="flex items-center space-x-2 px-4 py-2 bg-white text-pink-600 font-bold rounded-full shadow-lg hover:bg-gray-100 transition duration-200 text-lg border-2 border-pink-400">
+            <span class="text-2xl">◀️</span>
+            <span>Kembali ke Bahan Ajar</span>
+        </button>
+
+        <div class="p-8 md:p-12 bg-white rounded-[30px] shadow-2xl max-w-3xl w-full text-center border-8 border-fuchsia-400">
+            <div id="detail-icon" class="text-8xl mb-4"></div>
+            <h2 id="detail-title" class="text-5xl font-extrabold text-fuchsia-700 mb-6 leading-tight">Judul Perasaan</h2>
+            <div id="detail-content-container" class="p-6 rounded-2xl border-4 border-dashed border-fuchsia-300">
+                <p id="detail-content" class="text-2xl text-gray-700 leading-relaxed"></p>
+
+                <button id="tts-button" class="mt-6 px-6 py-3 bg-fuchsia-500 text-white font-bold text-xl rounded-full hover:bg-fuchsia-600 transition duration-200 shadow-lg flex items-center justify-center mx-auto" disabled>
+                    <span class="mr-2 text-2xl">🗣️✨</span> <span id="tts-text">Dengarkan Penjelasan</span>
+                </button>
+                <audio id="tts-audio" class="hidden"></audio>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ... (Bagian script Firebase dan variabel API_KEY Anda sebelumnya tetap di sini) ...
+        // Pastikan sisa script JavaScript Anda dari kode asli tersambung di sini.
+        // Saya tidak menyertakan kembali bagian bawah script karena terpotong di permintaan awal.
+    </script>
+</body>
+</html>
+    <!-- 2. Halaman Dashboard (Page 2) -->
+    <div id="main-dashboard" class="page bg-white min-h-screen pt-12 md:pt-8 relative overflow-y-auto">
+        
+        <!-- TOMBOL BARU: Kembali ke Halaman Awal -->
+        <button id="back-to-home-button" onclick="goBackToHome()" 
+            class="absolute top-4 left-4 flex items-center space-x-2 px-4 py-2 bg-white text-gray-600 font-bold rounded-full shadow-lg hover:bg-gray-100 transition duration-200 text-lg border-2 border-gray-300 z-50">
+            <span class="text-2xl">🏠</span>
+            <span>BACK</span>
+        </button>
+
+        <div class="p-4 md:p-8 bg-white rounded-3xl max-w-5xl w-full shadow-2xl border-t-8 border-pink-500">
+            
+            <h2 class="text-4xl font-extrabold text-pink-600 mb-8 text-center border-b-4 pb-3 border-yellow-300">
+                MENGENAL PERASAAN 
+            </h2>
+
+            <!-- Menu Tab Utama (Bahan Ajar, Kegiatan, About) -->
+            <nav class="flex justify-center space-x-2 sm:space-x-4 mb-8">
+                <button class="main-tab-button active bg-pink-500 hover:bg-pink-600 text-white font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="bahan-ajar">
+                    📚 Bahan Ajar
+                </button>
+                <button class="main-tab-button bg-gray-200 hover:bg-orange-300 text-gray-700 font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="kegiatan">
+                    🧩 Kegiatan Seru
+                </button>
+                <button class="main-tab-button bg-gray-200 hover:bg-orange-300 text-gray-700 font-bold text-lg py-3 px-6 rounded-2xl transition duration-200" data-tab="about">
+                    💡 CP & Tujuan Pembelajaran
+                </button>
+            </nav>
+
+            <div id="bahan-ajar" class="main-tab-content w-full active">
+                <!-- Sub-Tab untuk Bahan Ajar -->
+                <nav class="flex justify-center space-x-2 mb-6 border-b-2 pb-3 border-gray-100">
+                    <button class="sub-tab-button active bg-purple-500 hover:bg-purple-600 text-white font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="mengenal-perasaan">
+                        😊 Mengenal Perasaan
+                    </button>
+                    <button class="sub-tab-button bg-gray-100 hover:bg-purple-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="mengelola-emosi">
+                        🧘 Mengelola Perasaan
+                    </button>
+                    <button class="sub-tab-button bg-gray-100 hover:bg-purple-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-sub-tab="diskusi">
+                        💬 Pojok Cerita ✨
+                    </button>
+                </nav>
+
+                <!-- Isi Sub-Tab: Mengenal Perasaan (Mengarah ke Halaman Detail) -->
+                <div id="mengenal-perasaan" class="sub-tab-content">
+                    <h3 class="text-3xl font-extrabold text-purple-700 mb-6 text-center">
+                        Sentuh Kartu untuk Belajar Lebih Dalam!
+                    </h3>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                        <!-- Kartu Perasaan 1: Senang -->
+                        <div onclick="showFeelingDetail('Senang', '😄 Senang', 'Saat hatimu rasanya melonjak gembira! Kamu merasa ringan, bersemangat, dan ingin tersenyum lebar. Senang muncul ketika kamu mendapat hadiah, dipeluk, atau bermain dengan teman.', '#a7f3d0')"
+                            class="feeling-card p-6 rounded-3xl bg-green-100 shadow-lg text-center border-green-400">
+                            <span class="text-6xl mb-2 block">😄</span>
+                            <h4 class="text-2xl font-bold text-green-700">Senang</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 2: Sedih -->
+                        <div onclick="showFeelingDetail('Sedih', '😥 Sedih', 'Ini adalah perasaan ketika kamu kehilangan sesuatu yang kamu sayangi, merindukan seseorang, atau merasa kecewa. Biasanya matamu terasa panas dan ingin menangis.', '#bfdbfe')"
+                            class="feeling-card p-6 rounded-3xl bg-blue-100 shadow-lg text-center border-blue-400">
+                            <span class="text-6xl mb-2 block">😥</span>
+                            <h4 class="text-2xl font-bold text-blue-700">Sedih</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 3: Marah -->
+                        <div onclick="showFeelingDetail('Marah', '😡 Marah', 'Saat kamu merasa tidak adil, kesal, atau frustrasi. Wajahmu mungkin memerah, tanganmu mengepal, dan ingin berteriak. Ingat, marah itu boleh, tapi kita harus menyalurkannya dengan aman!', '#fee2e2')"
+                            class="feeling-card p-6 rounded-3xl bg-red-100 shadow-lg text-center border-red-400">
+                            <span class="text-6xl mb-2 block">😡</span>
+                            <h4 class="text-2xl font-bold text-red-700">Marah</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 4: Takut -->
+                        <div onclick="showFeelingDetail('Takut', '😨 Takut', 'Perasaan seperti perutmu geli atau jantungmu berdebar kencang. Takut muncul ketika kamu merasa ada bahaya, seperti saat gelap atau mendengar suara keras. Tubuh kita memberitahu kita untuk berhati-hati.', '#e5e7eb')"
+                            class="feeling-card p-6 rounded-3xl bg-gray-200 shadow-lg text-center border-gray-500">
+                            <span class="text-6xl mb-2 block">😨</span>
+                            <h4 class="text-2xl font-bold text-gray-800">Takut</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 5: Terkejut -->
+                        <div onclick="showFeelingDetail('Terkejut', '😮 Terkejut', 'Perasaan kaget yang datang tiba-tiba, bisa karena hal yang menyenangkan (seperti pesta kejutan!) atau hal yang membuat sedikit takut (suara keras). Matamu bisa membulat lebar!', '#fef3c7')"
+                            class="feeling-card p-6 rounded-3xl bg-yellow-100 shadow-lg text-center border-yellow-400">
+                            <span class="text-6xl mb-2 block">😮</span>
+                            <h4 class="text-2xl font-bold text-yellow-700">Terkejut</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 6: Jijik -->
+                        <div onclick="showFeelingDetail('Jijik', '🤢 Jijik', 'Saat kamu melihat atau mencium sesuatu yang tidak kamu suka, seperti makanan basi atau sampah. Reaksinya bisa membuatmu ingin menjauh dan menutup hidung!', '#d9f99d')"
+                            class="feeling-card p-6 rounded-3xl bg-lime-100 shadow-lg text-center border-lime-400">
+                            <span class="text-6xl mb-2 block">🤢</span>
+                            <h4 class="text-2xl font-bold text-lime-700">Jijik</h4>
+                        </div>
+                        
+                        <!-- Kartu Perasaan 7: Tenang -->
+                        <div onclick="showFeelingDetail('Tenang', '😌 Tenang', 'Perasaan damai dan santai, seperti saat kamu baru bangun tidur atau sedang mendengarkan musik lembut. Detak jantungmu lambat dan pikiranmu terasa jernih.', '#cffafe')"
+                            class="feeling-card p-6 rounded-3xl bg-cyan-100 shadow-lg text-center border-cyan-400">
+                            <span class="text-6xl mb-2 block">😌</span>
+                            <h4 class="text-2xl font-bold text-cyan-700">Tenang</h4>
+                        </div>
+
+                        <!-- Kartu Perasaan 8: Cemas/Khawatir -->
+                        <div onclick="showFeelingDetail('Cemas', '😟 Cemas', 'Perasaan khawatir tentang apa yang akan terjadi di masa depan. Perutmu mungkin terasa tidak enak atau kamu banyak bertanya. Ingat, tidak apa-apa cemas, kita bisa mengatasinya!', '#ffedd5')"
+                            class="feeling-card p-6 rounded-3xl bg-orange-100 shadow-lg text-center border-orange-400">
+                            <span class="text-6xl mb-2 block">😟</span>
+                            <h4 class="text-2xl font-bold text-orange-700">Cemas</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Isi Sub-Tab: Mengelola Emosi (Tips) -->
+                <div id="mengelola-emosi" class="sub-tab-content hidden p-6 bg-purple-50 rounded-2xl shadow-inner">
+                    <h3 class="text-3xl font-bold text-purple-700 mb-6 text-center">
+                        Cara Mengelola Perasaan 
+                    </h3>
+                    <ul class="space-y-4 text-left mx-auto max-w-xl text-gray-700">
+                        <li class="p-4 bg-yellow-100 rounded-xl shadow-md border-l-4 border-yellow-600 flex items-center">
+                            <span class="text-4xl mr-3">🛑</span>
+                            <div>
+                                <span class="font-bold text-yellow-700 text-xl">1. Stop dan Napas Balon:</span> Saat marah, bayangkan perutmu seperti balon. Tarik napas dalam dan hembuskan perlahan 5 kali.
+                            </div>
+                        </li>
+                        <li class="p-4 bg-blue-100 rounded-xl shadow-md border-l-4 border-blue-600 flex items-center">
+                            <span class="text-4xl mr-3">🗣️</span>
+                            <div>
+                                <span class="font-bold text-blue-700 text-xl">2. Bicara dari Hati:</span> Cari Guru atau orang dewasa. Ceritakan perasaanmu, jangan disimpan sendiri!
+                            </div>
+                        </li>
+                        <li class="p-4 bg-green-100 rounded-xl shadow-md border-l-4 border-green-600 flex items-center">
+                            <span class="text-4xl mr-3">🤸</span>
+                            <div>
+                                <span class="font-bold text-green-700 text-xl">3. Gerakan Energi:</span> Jika sangat kesal, coba lari di tempat, melompat, atau menggambar cepat untuk mengeluarkan energi.
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Isi Sub-Tab: Pojok Cerita Interaktif (Gemini LLM Feature) -->
+                <div id="diskusi" class="sub-tab-content hidden p-6 bg-pink-50 rounded-2xl shadow-inner">
+                    <h3 class="text-3xl font-bold text-purple-700 mb-4 text-center">💬 Pojok Cerita & Teman Emosi ✨</h3>
+                    <p class="text-xl text-gray-600 mb-6 text-center">Tulis bagaimana perasaanmu hari ini, Teman Emosi akan membalas!</p>
+                    
+                    <div class="max-w-xl mx-auto">
+                        
+                        <!-- Area Chat -->
+                        <div id="chat-box" class="h-64 overflow-y-auto p-4 bg-white border-4 border-pink-300 rounded-xl mb-4 space-y-3">
+                             <div class="text-center text-gray-500 font-semibold mt-2">
+                                <span class="text-4xl block mb-1">🤖</span> Teman Emosi siap mendengarkan ceritamu!
+                             </div>
+                        </div>
+
+                        <!-- Input dan Tombol Kirim -->
+                        <div class="flex space-x-2">
+                            <input type="text" id="user-input" class="flex-grow p-3 border-4 border-pink-300 rounded-xl text-lg placeholder-pink-400 focus:border-pink-500" placeholder="Aku merasa... karena...">
+                            <button id="send-button" class="px-6 py-3 bg-pink-500 text-white font-bold text-xl rounded-xl hover:bg-pink-600 transition duration-200 shadow-lg">
+                                Kirim!
+                            </button>
+                        </div>
+                        <div id="chat-loading" class="mt-2 text-center hidden">
+                            <div class="dot-pulse mx-auto"></div>
+                            <span class="text-sm text-gray-500 block mt-1">Teman Emosi sedang berpikir...</span>
+                        </div>
+                        
+                    </div>
+                </div>
+            </div>
+
+            <div id="kegiatan" class="main-tab-content w-full hidden p-6 bg-blue-50 rounded-2xl shadow-xl">
+                <!-- Sub-Tab untuk Kegiatan Seru -->
+                <nav class="flex justify-center space-x-2 mb-6 border-b-2 pb-3 border-gray-100">
+                    <button class="kegiatan-sub-tab-button active bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-xl transition duration-200" data-kegiatan-sub-tab="game">
+                        🎮 Ed-Puzzle
+                    </button>
+                    <button class="kegiatan-sub-tab-button bg-gray-100 hover:bg-blue-300 text-gray-700 font-medium py-2 px-4 rounded-xl transition duration-200" data-kegiatan-sub-tab="proyek">
+                        📝 Tugas Proyek Kreatif
+                    </button>
+                </nav>
+
+                <!-- Isi Sub-Tab Kegiatan: Ed-Puzzle -->
+                <div id="game" class="kegiatan-sub-tab-content">
+                    <h3 class="text-3xl font-extrabold text-blue-600 mb-6 text-center">🎮 </Ed-Puzzle>Ed-Puzzle</h3>
+                    <div class="p-8 bg-white rounded-xl shadow-inner border-4 border-blue-400 max-w-lg mx-auto text-center">
+                        <div class="text-8xl mb-4">🏆</div>
+                        <p class="text-xl text-gray-700">Mari Menyimak Cerita Narasi. Klik tombol di bawah untuk memulai!</p>
+                        <button class="mt-6 px-8 py-4 bg-blue-500 text-white font-extrabold text-2xl rounded-full hover:bg-blue-600 transform hover:scale-105 transition duration-300 shadow-lg">
+                            START!
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Isi Sub-Tab Kegiatan: Tugas Proyek Kreatif (LKPD) -->
+                <div id="proyek" class="kegiatan-sub-tab-content hidden p-6 bg-white rounded-2xl shadow-lg border-4 border-orange-300 max-w-3xl mx-auto">
+                    <h3 class="text-3xl font-extrabold text-orange-600 mb-6 text-center">
+                        📝 Tugas Proyek: Jurnal & Poster Emosi
+                    </h3>
+                    
+                    <div class="space-y-6">
+                        <!-- Tugas 1: Jurnal Emosi -->
+                        <div class="p-5 bg-yellow-50 rounded-xl border-l-8 border-yellow-500 shadow-md">
+                            <h4 class="text-2xl font-bold text-yellow-700 mb-3 flex items-center">
+                                <span class="text-4xl mr-3">📒</span> Proyek 1: Jurnal Emosi Harian
+                            </h4>
+                            <p class="text-lg text-gray-700 mb-3">
+                                Setiap hari selama 5 hari, buatlah catatan sederhana tentang perasaanmu.
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-gray-600 space-y-1">
+                                <li>Apa yang Kamu Rasakan? (Contoh: 😄 Senang)</li>
+                                <li>Kenapa? (Contoh: Karena Ayah membelikan buku baru.)</li>
+                                <li>Apa yang Kamu Lakukan? (Contoh: Aku tersenyum dan mengucapkan terima kasih.)</li>
+                            </ul>
+                            <p class="mt-3 text-sm text-yellow-600 font-medium">
+                                Gunakan buku catatanmu dan gambar emoji yang sedang kamu rasakan
+                            </p>
+                        </div>
+                        
+                        <!-- Tugas 2: Poster Perasaan -->
+                        <div class="p-5 bg-red-50 rounded-xl border-l-8 border-red-500 shadow-md">
+                            <h4 class="text-2xl font-bold text-red-700 mb-3 flex items-center">
+                                <span class="text-4xl mr-3">🖼️</span> Proyek 2: Poster "Aku dan Perasaanku"
+                            </h4>
+                            <p class="text-lg text-gray-700 mb-3">
+                                Buatlah poster besar di kertas gambar. Bagi kertas menjadi 4 bagian.
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-gray-600 space-y-1">
+                                <li>Gambarlah 4 Wajah Emosi Utama.</li>
+                                <li>Tuliskan Cara Mengatasinya. Tuliskan 1 cara sederhana untuk mengelola setiap emosi. (Contoh: Untuk Marah, Tulis: "Aku akan menarik napas dalam-dalam 5 kali.")</li>
+                            </ul>
+                            <p class="mt-3 text-sm text-red-600 font-medium">
+                                Gunakan pensil warna dan crayon warna-warni agar postermu ceria!
+                            </p>
+                        </div>
+
+                        <div class="text-center pt-4">
+                            <p class="text-xl font-bold text-orange-700">Selamat Mengerjakan, Anak Hebat! ✨</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="about" class="main-tab-content w-full hidden p-6 bg-green-100 rounded-2xl shadow-xl">
+                <h3 class="text-4xl font-extrabold text-green-600 mb-6 text-center">💡 Padlet </h3>
+                <div class="p-8 bg-white rounded-xl shadow-inner border-4 border-green-400 max-w-lg mx-auto text-center">
+                    <div class="text-8xl mb-4">🌱</div>
+                    <p class="text-xl text-gray-700">Media pembelajaran ini dibuat sebagai proyek untuk mendukung guru dan orang tua dalam mengajarkan kecerdasan emosional pada anak-anak usia sekolah dasar.</p>
+                    <p class="mt-4 text-lg text-gray-600 font-medium">Kami percaya, mengenal perasaan adalah langkah awal untuk menjadi anak yang hebat!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 3. Halaman Detail Perasaan -->
+    <div id="feeling-detail-page" class="page bg-gradient-to-tr from-fuchsia-200 to-rose-200 min-h-screen">
+        <button id="back-button" onclick="goBackToBahanAjar()" class="flex items-center space-x-2 px-4 py-2 bg-white text-pink-600 font-bold rounded-full shadow-lg hover:bg-gray-100 transition duration-200 text-lg border-2 border-pink-400">
+            <span class="text-2xl">◀️</span>
+            <span>Kembali ke Bahan Ajar</span>
+        </button>
+
+        <div class="p-8 md:p-12 bg-white rounded-[30px] shadow-2xl max-w-3xl w-full text-center border-8 border-fuchsia-400">
+            <div id="detail-icon" class="text-8xl mb-4"></div>
+            <h2 id="detail-title" class="text-5xl font-extrabold text-fuchsia-700 mb-6 leading-tight">Judul Perasaan</h2>
+            <div id="detail-content-container" class="p-6 rounded-2xl border-4 border-dashed border-fuchsia-300">
+                <p id="detail-content" class="text-2xl text-gray-700 leading-relaxed"></p>
+                
+                <!-- Gemini TTS Feature Button -->
+                <button id="tts-button" class="mt-6 px-6 py-3 bg-fuchsia-500 text-white font-bold text-xl rounded-full hover:bg-fuchsia-600 transition duration-200 shadow-lg flex items-center justify-center mx-auto" disabled>
+                    <span class="mr-2 text-2xl">🗣️✨</span> <span id="tts-text">Dengarkan Penjelasan</span>
+                </button>
+                <audio id="tts-audio" class="hidden"></audio>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const API_KEY = "";
+        const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
+
+        // --- GEMINI API UTILITIES (Tidak diubah dari versi sebelumnya) ---
+
+        /** Converts a base64 string to an ArrayBuffer. */
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        /** Converts PCM (Pulse Code Modulation) data to a WAV Blob. */
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1;
+            const bitDepth = 16;
+            const bytesPerSample = bitDepth / 8;
+            const dataLength = pcm16.length * bytesPerSample;
+
+            const buffer = new ArrayBuffer(44 + dataLength);
+            const view = new DataView(buffer);
+            let offset = 0;
+
+            // RIFF chunk
+            function writeString(s) {
+                for (let i = 0; i < s.length; i++) {
+                    view.setUint8(offset + i, s.charCodeAt(i));
+                }
+                offset += s.length;
+            }
+
+            writeString('RIFF');
+            view.setUint32(offset, 36 + dataLength, true); offset += 4;
+            writeString('WAVE');
+
+            // FMT chunk
+            writeString('fmt ');
+            view.setUint32(offset, 16, true); offset += 4;      // Chunk size
+            view.setUint16(offset, 1, true); offset += 2;       // Audio format (1 = PCM)
+            view.setUint16(offset, numChannels, true); offset += 2;
+            view.setUint32(offset, sampleRate, true); offset += 4;
+            view.setUint32(offset, sampleRate * numChannels * bytesPerSample, true); offset += 4; // Byte rate
+            view.setUint16(offset, numChannels * bytesPerSample, true); offset += 2; // Block align
+            view.setUint16(offset, bitDepth, true); offset += 2; // Bit depth
+
+            // Data chunk
+            writeString('data');
+            view.setUint32(offset, dataLength, true); offset += 4;
+
+            // Write PCM data
+            for (let i = 0; i < pcm16.length; i++) {
+                view.setInt16(offset, pcm16[i], true);
+                offset += 2;
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+        
+        // Generic fetch with exponential backoff
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    }
+                    // If response is not OK, maybe it's a rate limit or server error.
+                    // Throw to trigger retry logic, but don't log as error.
+                    throw new Error(`API returned status ${response.status}`);
+                } catch (error) {
+                    if (i < maxRetries - 1) {
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        // console.log(`Retrying API call... attempt ${i + 2}`); // Not logging retries
+                    } else {
+                        throw new Error(`API request failed after ${maxRetries} attempts: ${error.message}`);
+                    }
+                }
+            }
+        }
+
+        // --- GEMINI TTS FEATURE (Dengarkan Penjelasan) ---
+        async function playTextToSpeech(text) {
+            const ttsButton = document.getElementById('tts-button');
+            const ttsText = document.getElementById('tts-text');
+            const audioPlayer = document.getElementById('tts-audio');
+
+            ttsButton.disabled = true;
+            ttsText.textContent = "Sedang Mempersiapkan Suara...";
+            
+            const url = `${BASE_URL}gemini-2.5-flash-preview-tts:generateContent?key=${API_KEY}`;
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    // Using Kore voice for a firm, friendly narrative tone
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            try {
+                const response = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                    // Extract sample rate from mimeType, e.g., audio/L16;rate=24000
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    
+                    if (audioPlayer.src) URL.revokeObjectURL(audioPlayer.src);
+                    audioPlayer.src = URL.createObjectURL(wavBlob);
+                    
+                    ttsText.textContent = "Mendengarkan...";
+                    audioPlayer.play();
+
+                    audioPlayer.onended = () => {
+                        ttsText.textContent = "🗣️✨ Dengarkan Penjelasan";
+                        ttsButton.disabled = false;
+                    };
+
+                } else {
+                    console.error("Failed to generate or decode audio:", result);
+                    // Use custom alert replacement
+                    const detailContentContainer = document.getElementById('detail-content-container');
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'mt-4 p-3 bg-red-100 text-red-700 rounded-lg font-medium';
+                    errorDiv.textContent = 'Maaf, gagal memutar suara. Coba lagi!';
+                    detailContentContainer.appendChild(errorDiv);
+                    ttsText.textContent = "Gagal 😔";
+                }
+
+            } catch (error) {
+                console.error("TTS API call failed:", error);
+                // Use custom alert replacement
+                const detailContentContainer = document.getElementById('detail-content-container');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'mt-4 p-3 bg-red-100 text-red-700 rounded-lg font-medium';
+                errorDiv.textContent = 'Maaf, ada masalah saat menghubungi server suara. Coba lagi nanti.';
+                detailContentContainer.appendChild(errorDiv);
+                ttsText.textContent = "Gagal 😔";
+            } finally {
+                if (ttsButton.disabled) {
+                    // Re-enable button only if audio did not start playing correctly
+                    ttsButton.disabled = false;
+                }
+            }
+        }
+
+        // --- GEMINI LLM FEATURE (Pojok Cerita Interaktif) ---
+        async function generateEmotionResponse(userText) {
+            const chatBox = document.getElementById('chat-box');
+            const loadingIndicator = document.getElementById('chat-loading');
+            const sendButton = document.getElementById('send-button');
+
+            // 1. Tambahkan pesan user ke chat box
+            const userMsgDiv = document.createElement('div');
+            userMsgDiv.className = 'text-right p-3 bg-pink-200 rounded-xl max-w-xs ml-auto shadow-md';
+            userMsgDiv.innerHTML = `<span class="font-bold">Aku:</span> ${userText}`;
+            chatBox.appendChild(userMsgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // 2. Tampilkan loading
+            loadingIndicator.classList.remove('hidden');
+            sendButton.disabled = true;
+
+            const url = `${BASE_URL}gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+            
+            const systemPrompt = "Anda adalah Teman Emosi yang ramah, ceria, dan suportif, khusus untuk anak-anak kelas 1 SD (sekitar 6-7 tahun). Tugas Anda adalah membaca cerita singkat atau perasaan yang diketik anak, lalu memvalidasi perasaan mereka (misalnya: 'Tidak apa-apa kok kalau kamu merasa sedih, semua orang juga pernah!'), dan memberikan satu nasihat yang sangat sederhana, praktis, atau ide kegiatan positif yang sesuai dengan usia mereka (maksimal 7 kata). Gunakan bahasa Indonesia yang sangat sederhana, singkat, dan banyak emoji yang lucu. Respon harus selalu diawali dengan 'Hai teman, ' dan tidak lebih dari dua kalimat pendek total. JANGAN pernah menggunakan kata 'Semangat' atau 'Tenanglah'.";
+            const userQuery = `Anak ini bercerita: "${userText}". Tolong berikan balasan yang suportif dan ceria.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            try {
+                const response = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text || "Maaf, Teman Emosi lagi bingung. Coba ceritakan lagi ya! 😔";
+
+                // 3. Tambahkan balasan LLM ke chat box
+                const llmMsgDiv = document.createElement('div');
+                llmMsgDiv.className = 'text-left p-3 bg-green-100 rounded-xl max-w-xs mr-auto shadow-md';
+                llmMsgDiv.innerHTML = `<span class="font-bold text-green-700">Teman Emosi:</span> ${text}`;
+                chatBox.appendChild(llmMsgDiv);
+
+            } catch (error) {
+                console.error("LLM API call failed:", error);
+                const errorMsgDiv = document.createElement('div');
+                errorMsgDiv.className = 'text-left p-3 bg-red-100 rounded-xl max-w-xs mr-auto shadow-md';
+                errorMsgDiv.innerHTML = `<span class="font-bold text-red-700">Teman Emosi:</span> Wah, ada gangguan sinyal! Coba nanti lagi ya, Teman. 📶`;
+                chatBox.appendChild(errorMsgDiv);
+            } finally {
+                // 4. Sembunyikan loading
+                loadingIndicator.classList.add('hidden');
+                sendButton.disabled = false;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+
+        // --- MAIN APP LOGIC ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const homePage = document.getElementById('home-page');
+            const mainDashboard = document.getElementById('main-dashboard');
+            const feelingDetailPage = document.getElementById('feeling-detail-page');
+            const startButton = document.getElementById('start-button');
+            const mainTabButtons = document.querySelectorAll('.main-tab-button');
+            const mainTabContents = document.querySelectorAll('.main-tab-content');
+            const subTabButtons = document.querySelectorAll('.sub-tab-button'); // Sub-tab Bahan Ajar
+            const subTabContents = document.querySelectorAll('.sub-tab-content');
+            const kegiatanSubTabButtons = document.querySelectorAll('.kegiatan-sub-tab-button'); // Sub-tab Kegiatan Seru
+            const kegiatanSubTabContents = document.querySelectorAll('.kegiatan-sub-tab-content');
+            const ttsButton = document.getElementById('tts-button');
+            // Tombol baru
+            const backToHomeButton = document.getElementById('back-to-home-button'); 
+
+            // --- Pojok Cerita Interaktif Setup ---
+            const userInput = document.getElementById('user-input');
+            const sendButton = document.getElementById('send-button');
+
+            const handleSend = () => {
+                const text = userInput.value.trim();
+                if (text) {
+                    generateEmotionResponse(text);
+                    userInput.value = ''; // Clear input
+                }
+            };
+
+            sendButton.addEventListener('click', handleSend);
+            userInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleSend();
+                }
+            });
+
+
+            // --- Fungsionalitas Navigasi Halaman Utama (Page 1 <-> Page 2) ---
+
+            // Pindah dari Home ke Dashboard
+            startButton.addEventListener('click', () => {
+                homePage.classList.remove('active');
+                setTimeout(() => {
+                    mainDashboard.classList.add('active');
+                    activateMainTab('bahan-ajar'); // Default ke Bahan Ajar
+                    activateSubTab('mengenal-perasaan', subTabButtons, subTabContents); // Default ke Mengenal Perasaan
+                }, 100);
+            });
+
+            // Fungsi untuk kembali ke Halaman Awal dari Dashboard (FUNGSI BARU)
+            window.goBackToHome = () => {
+                mainDashboard.classList.remove('active');
+                setTimeout(() => {
+                    homePage.classList.add('active');
+                }, 100);
+            };
+
+            // Fungsi untuk mengelola perpindahan Tab Utama
+            mainTabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const tabName = button.getAttribute('data-tab');
+                    activateMainTab(tabName);
+                });
+            });
+
+            function activateMainTab(tabName) {
+                // Reset semua tombol tab utama
+                mainTabButtons.forEach(btn => {
+                    btn.classList.remove('active', 'bg-pink-500', 'hover:bg-pink-600');
+                    btn.classList.add('bg-gray-200', 'hover:bg-orange-300');
+                });
+                // Aktifkan tombol yang sesuai
+                const activeBtn = document.querySelector(`.main-tab-button[data-tab="${tabName}"]`);
+                if (activeBtn) {
+                    activeBtn.classList.add('active', 'bg-pink-500', 'hover:bg-pink-600');
+                    activeBtn.classList.remove('bg-gray-200', 'hover:bg-orange-300');
+                }
+
+                // Sembunyikan semua konten tab utama
+                mainTabContents.forEach(content => {
+                    content.classList.add('hidden');
+                });
+                // Tampilkan konten tab yang sesuai
+                document.getElementById(tabName).classList.remove('hidden');
+
+                // Atur Sub-Tab Default
+                if (tabName === 'bahan-ajar') {
+                    activateSubTab('mengenal-perasaan', subTabButtons, subTabContents);
+                } else if (tabName === 'kegiatan') {
+                    activateSubTab('game', kegiatanSubTabButtons, kegiatanSubTabContents, true);
+                }
+            }
+            
+            // Fungsi umum untuk mengelola perpindahan Sub-Tab
+            function activateSubTab(tabName, buttons, contents, isKegiatan = false) {
+                // Konfigurasi kelas warna berdasarkan jenis tab
+                const activeClasses = isKegiatan 
+                    ? ['bg-blue-500', 'hover:bg-blue-600', 'text-white'] 
+                    : ['bg-purple-500', 'hover:bg-purple-600', 'text-white'];
+                const inactiveClasses = isKegiatan 
+                    ? ['bg-gray-100', 'hover:bg-blue-300', 'text-gray-700']
+                    : ['bg-gray-100', 'hover:bg-purple-300', 'text-gray-700'];
+
+                // Reset semua tombol sub-tab
+                buttons.forEach(btn => {
+                    btn.classList.remove('active', ...activeClasses);
+                    btn.classList.add(...inactiveClasses);
+                });
+                
+                // Aktifkan tombol yang sesuai
+                const activeSubBtn = Array.from(buttons).find(btn => btn.getAttribute(isKegiatan ? 'data-kegiatan-sub-tab' : 'data-sub-tab') === tabName);
+                if (activeSubBtn) {
+                    activeSubBtn.classList.add('active', ...activeClasses);
+                    activeSubBtn.classList.remove(...inactiveClasses);
+                }
+
+                // Sembunyikan semua konten sub-tab
+                contents.forEach(content => {
+                    content.classList.add('hidden');
+                });
+                // Tampilkan konten sub-tab yang sesuai
+                document.getElementById(tabName).classList.remove('hidden');
+            }
+
+            // Pasang event listener untuk sub-tab Bahan Ajar
+            subTabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const subTabName = button.getAttribute('data-sub-tab');
+                    activateSubTab(subTabName, subTabButtons, subTabContents);
+                });
+            });
+
+            // Pasang event listener untuk sub-tab Kegiatan Seru (LKPD/Proyek)
+            kegiatanSubTabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const subTabName = button.getAttribute('data-kegiatan-sub-tab');
+                    activateSubTab(subTabName, kegiatanSubTabButtons, kegiatanSubTabContents, true);
+                });
+            });
+
+
+            // --- Fungsionalitas Navigasi Halaman Detail (Page 2 <-> Page 3) ---
+
+            let currentFeelingContent = ''; // Variable to store content for TTS
+
+            window.showFeelingDetail = (name, title, content, color) => {
+                // Set konten halaman detail
+                const icon = title.split(' ')[0]; 
+                document.getElementById('detail-icon').textContent = icon;
+                document.getElementById('detail-title').textContent = title;
+                document.getElementById('detail-content').textContent = content;
+                currentFeelingContent = content; // Simpan konten untuk TTS
+                
+                // Tambahkan sentuhan warna pada detail card
+                const detailCard = feelingDetailPage.querySelector('.border-8');
+                detailCard.style.borderColor = color.replace('100', '400');
+                
+                const contentContainer = document.getElementById('detail-content-container');
+                contentContainer.style.borderColor = color.replace('100', '300');
+                contentContainer.style.backgroundColor = color; 
+                
+                // Aktifkan tombol TTS dan siapkan listener baru
+                ttsButton.disabled = false;
+                document.getElementById('tts-text').textContent = "Dengarkan Penjelasan";
+                ttsButton.onclick = () => playTextToSpeech(currentFeelingContent);
+
+                // Ganti view: Dashboard -> Detail Page
+                mainDashboard.classList.remove('active');
+                setTimeout(() => {
+                    feelingDetailPage.classList.add('active');
+                }, 100);
+            };
+
+            // Fungsi Kembali ke Bahan Ajar (sesuai permintaan user)
+            window.goBackToBahanAjar = () => {
+                // Hentikan audio jika sedang diputar
+                const audioPlayer = document.getElementById('tts-audio');
+                audioPlayer.pause();
+                audioPlayer.src = '';
+                document.getElementById('tts-text').textContent = "🗣️✨ Dengarkan Penjelasan";
+
+                // Ganti view: Detail Page -> Dashboard
+                feelingDetailPage.classList.remove('active');
+                setTimeout(() => {
+                    mainDashboard.classList.add('active');
+                    activateMainTab('bahan-ajar');
+                    activateSubTab('mengenal-perasaan', subTabButtons, subTabContents); // Kembali ke tab kartu
+                }, 100);
+            };
+
+            // Inisialisasi awal: Pastikan hanya Home yang aktif
+            homePage.classList.add('active');
+            mainDashboard.classList.remove('active');
+            feelingDetailPage.classList.remove('active');
+        });
+    </script>
+</body>
+</html>
+
